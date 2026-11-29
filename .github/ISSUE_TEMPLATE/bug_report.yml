@@ -1,0 +1,48 @@
+name: Bug report
+description: Create a report to help us improve
+labels: [bug]
+body:
+  - type: textarea
+    id: bug-description
+    attributes:
+      label: Bug Description
+      description: Briefly describe the bug.
+    validations:
+      required: true
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: To Reproduce
+      description: List the steps to reproduce the bug.
+  - type: textarea
+    id: expected-behavior
+    attributes:
+      label: Expected Behavior
+      description: Describe what you expected to happen.
+  - type: input
+    id: os
+    attributes:
+      label: Operating System
+      placeholder: Ubuntu 26.04
+  - type: input
+    id: version
+    attributes:
+      label: "cargo-sync-rdme version"
+      placeholder: "0.1.0"
+  - type: checkboxes
+    id: main-branch
+    attributes:
+      label: Main Branch
+      options:
+        - label: I can reproduce this bug on the main branch.
+  - type: textarea
+    id: additional-context
+    attributes:
+      label: Additional Context
+      description: Share any other details that might help investigate the bug.
+  - type: checkboxes
+    id: contribution
+    attributes:
+      label: Contribution
+      options:
+        - label: I would like to work on a fix.

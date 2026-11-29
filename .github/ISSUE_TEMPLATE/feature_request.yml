@@ -1,0 +1,30 @@
+name: Feature request
+description: Suggest an idea for this project
+labels: [enhancement]
+body:
+  - type: textarea
+    id: motivation
+    attributes:
+      label: Motivations
+      description: What are you trying to accomplish?
+  - type: textarea
+    id: solution
+    attributes:
+      label: Solution
+      description: Describe the solution you would like.
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives
+      description: Describe any alternatives you considered.
+  - type: textarea
+    id: additional-context
+    attributes:
+      label: Additional Context
+      description: Share any other details relevant to the request.
+  - type: checkboxes
+    id: contribution
+    attributes:
+      label: Contribution
+      options:
+        - label: I would like to implement this feature.
