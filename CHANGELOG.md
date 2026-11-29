@@ -10,6 +10,8 @@ and this project adheres to
 
 ## [Unreleased] - ReleaseDate
 
+## [0.8.7] - 2026-11-29
+
 ### Changed
 
 * Bump MSRV from 1.98.0 to 1.100.0
@@ -483,7 +485,8 @@ and this project adheres to
 * First release
 
 <!-- next-url -->
-[Unreleased]: https://github.com/gifnksm/cargo-sync-rdme/compare/v0.8.6...HEAD
+[Unreleased]: https://github.com/gifnksm/cargo-sync-rdme/compare/v0.8.7...HEAD
+[0.8.7]: https://github.com/gifnksm/cargo-sync-rdme/compare/v0.8.6...v0.8.7
 [0.8.6]: https://github.com/gifnksm/cargo-sync-rdme/compare/v0.8.5...v0.8.6
 [0.8.5]: https://github.com/gifnksm/cargo-sync-rdme/compare/v0.8.4...v0.8.5
 [0.8.4]: https://github.com/gifnksm/cargo-sync-rdme/compare/v0.8.3...v0.8.4
