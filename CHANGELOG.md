@@ -14,6 +14,28 @@ and this project adheres to
 
 * Bump MSRV from 1.98.0 to 1.100.0
 
+### Security
+
+* Update [`vcs-modify-guard`] from 0.3.0 to 0.4.0, removing the transitive
+  dependency [`heapless`] 0.8.0 from `Cargo.lock`. This clears the audit
+  findings for [RUSTSEC-2026-0574], [RUSTSEC-2026-0575], [RUSTSEC-2026-0576],
+  [RUSTSEC-2026-0577], [RUSTSEC-2026-0578], [RUSTSEC-2026-0579],
+  [RUSTSEC-2026-0580], [RUSTSEC-2026-0581], and [RUSTSEC-2026-0582].
+
+  The impact on cargo-sync-rdme was limited to these audit findings because
+  [`heapless`] was unused at runtime.
+
+[`heapless`]: https://crates.io/crates/heapless
+[RUSTSEC-2026-0574]: https://rustsec.org/advisories/RUSTSEC-2026-0574.html
+[RUSTSEC-2026-0575]: https://rustsec.org/advisories/RUSTSEC-2026-0575.html
+[RUSTSEC-2026-0576]: https://rustsec.org/advisories/RUSTSEC-2026-0576.html
+[RUSTSEC-2026-0577]: https://rustsec.org/advisories/RUSTSEC-2026-0577.html
+[RUSTSEC-2026-0578]: https://rustsec.org/advisories/RUSTSEC-2026-0578.html
+[RUSTSEC-2026-0579]: https://rustsec.org/advisories/RUSTSEC-2026-0579.html
+[RUSTSEC-2026-0580]: https://rustsec.org/advisories/RUSTSEC-2026-0580.html
+[RUSTSEC-2026-0581]: https://rustsec.org/advisories/RUSTSEC-2026-0581.html
+[RUSTSEC-2026-0582]: https://rustsec.org/advisories/RUSTSEC-2026-0582.html
+
 ## [0.8.6] - 2026-11-03
 
 ### Security
