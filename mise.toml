@@ -32,7 +32,7 @@ jactionlint = { version = "v2.7.0", lazy = true }
 mdbook = { version = "0.5.4", lazy = true }
 osv-scanner = { version = "2.7.1", lazy = true }
 rumdl = { version = "v0.3.10", lazy = true }
-shellcheck = { version = "0.11.0", lazy = true }
+shellcheck = { version = "0.12.0", lazy = true }
 shfmt = { version = "3.15.0", lazy = true }
 tombi = { version = "1.11.3", lazy = true }
 typos = { version = "1.53.0", lazy = true }
