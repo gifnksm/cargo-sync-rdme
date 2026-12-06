@@ -10,6 +10,16 @@ and this project adheres to
 
 ## [Unreleased] - ReleaseDate
 
+### Security
+
+* Update the transitive dependency `pin-project-lite` from 0.2.18 to 0.2.19 for
+  the release audit, removing the yanked version from `Cargo.lock`. The upstream
+  soundness bug ([taiki-e/pin-project-lite#100]) does not affect cargo-sync-rdme
+  because its dependencies do not combine `project_replace` and `PinnedDrop` in
+  the same `pin_project!` invocation.
+
+[taiki-e/pin-project-lite#100]: https://github.com/taiki-e/pin-project-lite/issues/100
+
 ## [0.8.7] - 2026-11-29
 
 ### Changed
