@@ -10,6 +10,8 @@ and this project adheres to
 
 ## [Unreleased] - ReleaseDate
 
+## [0.8.8] - 2026-12-06
+
 ### Security
 
 * Update the transitive dependency `pin-project-lite` from 0.2.18 to 0.2.19 for
@@ -495,7 +497,8 @@ and this project adheres to
 * First release
 
 <!-- next-url -->
-[Unreleased]: https://github.com/gifnksm/cargo-sync-rdme/compare/v0.8.7...HEAD
+[Unreleased]: https://github.com/gifnksm/cargo-sync-rdme/compare/v0.8.8...HEAD
+[0.8.8]: https://github.com/gifnksm/cargo-sync-rdme/compare/v0.8.7...v0.8.8
 [0.8.7]: https://github.com/gifnksm/cargo-sync-rdme/compare/v0.8.6...v0.8.7
 [0.8.6]: https://github.com/gifnksm/cargo-sync-rdme/compare/v0.8.5...v0.8.6
 [0.8.5]: https://github.com/gifnksm/cargo-sync-rdme/compare/v0.8.4...v0.8.5
