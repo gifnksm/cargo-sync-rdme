@@ -106,7 +106,7 @@ clap_complete = "4.6.12"
 clap_complete_nushell = "4.6.3"
 clap_mangen = "0.3.4"
 clap-verbosity-flag = { version = "3.0.4", default-features = false, features = ["tracing"] }
-console = "0.16.6"
+console = "0.16.7"
 indexmap = "2.14.2"
 indoc = "2.0.8"
 miette = { version = "7.6.0", features = ["fancy"] }
