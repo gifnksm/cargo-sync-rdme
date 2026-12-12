@@ -10,6 +10,35 @@ and this project adheres to
 
 ## [Unreleased] - ReleaseDate
 
+### Security
+
+* Update `serde_json` from 1.0.154 to 1.0.157 to resolve three audit findings.
+  None of the three vulnerabilities affected cargo-sync-rdme v0.8.8 at runtime.
+
+  * [RUSTSEC-2026-0649] — Converting a map with untrusted data into `RawValue`,
+    a type that holds the original JSON text, could accept content that was
+    invalid as a single JSON value. v0.8.8 had the optional `raw_value` feature
+    disabled.
+  * [RUSTSEC-2026-0650] — Parsing crafted input into the generic JSON type
+    `serde_json::Value` could bypass the nesting limit and crash with a stack
+    overflow. Cargo metadata includes fields of this type, but the affected
+    parser path also requires the disabled `raw_value` feature.
+  * [RUSTSEC-2026-0659] — Reading a JSON object with a non-ASCII key into a Rust
+    map with boolean keys could produce an error message containing invalid
+    UTF-8, causing undefined behavior. The Cargo metadata and rustdoc JSON
+    readers use no maps with boolean keys.
+* Update `serde`, `serde_core`, and `serde_derive` from 1.0.229 to 1.0.230 in
+  `Cargo.lock` to clear the audit warnings for the yanked versions. On Rust
+  versions older than 1.71, Cargo could select these dependencies even though
+  they could not build on that toolchain. cargo-sync-rdme already requires Rust
+  1.100.0 or newer, so supported builds were unaffected. See
+  [serde-rs/serde#3088].
+
+[RUSTSEC-2026-0649]: https://rustsec.org/advisories/RUSTSEC-2026-0649.html
+[RUSTSEC-2026-0650]: https://rustsec.org/advisories/RUSTSEC-2026-0650.html
+[RUSTSEC-2026-0659]: https://rustsec.org/advisories/RUSTSEC-2026-0659.html
+[serde-rs/serde#3088]: https://github.com/serde-rs/serde/issues/3088
+
 ## [0.8.8] - 2026-12-06
 
 ### Security
