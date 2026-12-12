@@ -10,6 +10,8 @@ and this project adheres to
 
 ## [Unreleased] - ReleaseDate
 
+## [0.8.9] - 2026-12-12
+
 ### Security
 
 * Update `serde_json` from 1.0.154 to 1.0.157 to resolve three audit findings.
@@ -526,7 +528,8 @@ and this project adheres to
 * First release
 
 <!-- next-url -->
-[Unreleased]: https://github.com/gifnksm/cargo-sync-rdme/compare/v0.8.8...HEAD
+[Unreleased]: https://github.com/gifnksm/cargo-sync-rdme/compare/v0.8.9...HEAD
+[0.8.9]: https://github.com/gifnksm/cargo-sync-rdme/compare/v0.8.8...v0.8.9
 [0.8.8]: https://github.com/gifnksm/cargo-sync-rdme/compare/v0.8.7...v0.8.8
 [0.8.7]: https://github.com/gifnksm/cargo-sync-rdme/compare/v0.8.6...v0.8.7
 [0.8.6]: https://github.com/gifnksm/cargo-sync-rdme/compare/v0.8.5...v0.8.6
