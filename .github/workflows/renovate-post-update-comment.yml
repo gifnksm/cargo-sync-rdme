@@ -61,13 +61,13 @@ jobs:
         shell: bash
       - name: Remove sticky PR comment
         if: ${{ steps.inspect.outputs.needs_review == 'false' }}
-        uses: marocchino/sticky-pull-request-comment@v3.0.5
+        uses: marocchino/sticky-pull-request-comment@v4.0.0
         with:
           header: renovate-post-update
           delete: true
       - name: Leave sticky PR comment
         if: ${{ steps.inspect.outputs.needs_review == 'true' }}
-        uses: marocchino/sticky-pull-request-comment@v3.0.5
+        uses: marocchino/sticky-pull-request-comment@v4.0.0
         with:
           header: renovate-post-update
           # Keep changed review notices at the end of the thread, while repeated
