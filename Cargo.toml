@@ -129,8 +129,8 @@ supports-color = "3.0.2"
 tempfile = "3.27.0"
 test-helper = { path = "crates/test-helper" }
 toml = { version = "1.2.3", features = ["preserve_order"] }
-tracing = "0.1.44"
-tracing-subscriber = { version = "0.3.23", features = ["env-filter"] }
+tracing = "0.1.45"
+tracing-subscriber = { version = "0.3.24", features = ["env-filter"] }
 unicase = "2.10.0"
 url = "2.5.9"
 vcs-modify-guard = { version = "0.4.0", default-features = false }
