@@ -108,7 +108,7 @@ clap_mangen = "0.3.4"
 clap-verbosity-flag = { version = "3.0.4", default-features = false, features = ["tracing"] }
 console = "0.16.8"
 indexmap = "2.15.0"
-indoc = "2.0.8"
+indoc = "2.0.9"
 miette = { version = "7.6.0", features = ["fancy"] }
 pulldown-cmark = { version = "0.13.6", default-features = false }
 pulldown-cmark-to-cmark = "23.0.3"
