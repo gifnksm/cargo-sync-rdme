@@ -400,39 +400,39 @@ url = "https://github.com/rust-lang/mdBook/releases/download/v0.5.4/mdbook-v0.5.
 url_api = "https://api.github.com/repos/rust-lang/mdBook/releases/assets/468210971"
 
 [[tools.osv-scanner]]
-version = "2.7.1"
+version = "2.8.0"
 backend = "aqua:google/osv-scanner"
-specifiers = ["2.7.1"]
+specifiers = ["2.8.0"]
 
 [tools.osv-scanner."platforms.linux-arm64"]
-checksum = "sha256:983d22fbad9724514e3fcc6acc83b5fa64c5ffa6b0d9f510028f22c1b223ff81"
+checksum = "sha256:ec0fa80a543d7d932b9dbc2e8dab5ccf683a10ca236dde51070509bb04a43f63"
 checksum_source = "mise-versions"
-url = "https://github.com/google/osv-scanner/releases/download/v2.7.1/osv-scanner_linux_arm64"
-url_api = "https://api.github.com/repos/google/osv-scanner/releases/assets/726165576"
+url = "https://github.com/google/osv-scanner/releases/download/v2.8.0/osv-scanner_linux_arm64"
+url_api = "https://api.github.com/repos/google/osv-scanner/releases/assets/893654677"
 
 [tools.osv-scanner."platforms.linux-x64"]
-checksum = "sha256:fb7dab19a8bd9bbe5c3189f09d4b7ee1820c9553a23bac202648a56efd2f6ee8"
+checksum = "sha256:8ef2f8645e489d8801cfa658c6e7baca2a51e8972170a09e80bedd4ccb768494"
 checksum_source = "mise-versions"
-url = "https://github.com/google/osv-scanner/releases/download/v2.7.1/osv-scanner_linux_amd64"
-url_api = "https://api.github.com/repos/google/osv-scanner/releases/assets/726165286"
+url = "https://github.com/google/osv-scanner/releases/download/v2.8.0/osv-scanner_linux_amd64"
+url_api = "https://api.github.com/repos/google/osv-scanner/releases/assets/893654807"
 
 [tools.osv-scanner."platforms.macos-arm64"]
-checksum = "sha256:b22c02877a811c8f78956e8643efa554932b7378f590d13f8e97d4e9448a29f3"
+checksum = "sha256:43dae2cfd45e3ccddeef50218a098a89b35e6f72aad500b94095cea58fad3ee8"
 checksum_source = "mise-versions"
-url = "https://github.com/google/osv-scanner/releases/download/v2.7.1/osv-scanner_darwin_arm64"
-url_api = "https://api.github.com/repos/google/osv-scanner/releases/assets/726165290"
+url = "https://github.com/google/osv-scanner/releases/download/v2.8.0/osv-scanner_darwin_arm64"
+url_api = "https://api.github.com/repos/google/osv-scanner/releases/assets/893654673"
 
 [tools.osv-scanner."platforms.windows-arm64"]
-checksum = "sha256:5f3998b55c9268f8468502bbcb60645038fd5b145ee5e685e6ae2a32e923afc7"
+checksum = "sha256:ad51a823ef7550f29cd6d7d31167ee4943e1f97d8acfdcc6864334381aa4fd1e"
 checksum_source = "mise-versions"
-url = "https://github.com/google/osv-scanner/releases/download/v2.7.1/osv-scanner_windows_arm64.exe"
-url_api = "https://api.github.com/repos/google/osv-scanner/releases/assets/726165609"
+url = "https://github.com/google/osv-scanner/releases/download/v2.8.0/osv-scanner_windows_arm64.exe"
+url_api = "https://api.github.com/repos/google/osv-scanner/releases/assets/893654675"
 
 [tools.osv-scanner."platforms.windows-x64"]
-checksum = "sha256:7121dcf420aefbbf89a7f0050c4d3094e079ff93afd334dfc96f16b02ec85800"
+checksum = "sha256:ab2fb619a98d3288f99d275e4076054abf70d0acdc79b27a88c083533d2aed47"
 checksum_source = "mise-versions"
-url = "https://github.com/google/osv-scanner/releases/download/v2.7.1/osv-scanner_windows_amd64.exe"
-url_api = "https://api.github.com/repos/google/osv-scanner/releases/assets/726165294"
+url = "https://github.com/google/osv-scanner/releases/download/v2.8.0/osv-scanner_windows_amd64.exe"
+url_api = "https://api.github.com/repos/google/osv-scanner/releases/assets/893654841"
 
 [[tools.rumdl]]
 version = "v0.4.2"
