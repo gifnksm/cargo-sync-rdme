@@ -31,6 +31,18 @@
 
   "packageRules": [
     {
+      "matchManagers": ["cargo"],
+      "matchPackageNames": ["clap", "clap_*", "clap-*"],
+      "groupName": "clap crates",
+      "separateMajorMinor": false
+    },
+    {
+      "matchManagers": ["cargo"],
+      "matchPackageNames": ["pulldown-cmark", "pulldown-cmark-to-cmark"],
+      "groupName": "pulldown-cmark crates",
+      "separateMajorMinor": false
+    },
+    {
       "description": "Disable mise lock file maintenance",
       "matchManagers": ["mise"],
       "matchUpdateTypes": ["lockFileMaintenance"],
