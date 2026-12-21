@@ -1,0 +1,6 @@
+[files]
+ignore-hidden = false
+extend-exclude = [".git"]
+
+[default.extend-words]
+arbitre = "arbitre"
