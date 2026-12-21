@@ -33,7 +33,7 @@ jobs:
       - run: mise run lint:workflow
         shell: bash
         env:
-          JACTIONLINT_ONLINE: 1
+          ARBITRE_ONLINE: 1
           GITHUB_TOKEN: ${{ github.token }}
 
   spelling:
