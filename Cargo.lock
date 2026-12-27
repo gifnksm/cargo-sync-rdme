@@ -3197,9 +3197,9 @@ checksum = "ba73ea9cf16a25df0c8caa16c51acb937d5712a8429db78a3ee29d5dcacd3a65"
 
 [[package]]
 name = "vcs-modify-guard"
-version = "0.4.0"
+version = "0.5.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "87c99ad9caec630505b34f02d9fd6327f1788982f6402927a6bb47bbae52fd4c"
+checksum = "cbc2f0e2c25b9cfabb57f26fc237893643b12aaca1acc8c1986f7992a74885d7"
 dependencies = [
  "document-features",
  "dunce",
