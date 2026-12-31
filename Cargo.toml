@@ -94,7 +94,7 @@ members = ["crates/test-helper", "examples/lib"]
 
 [workspace.package]
 edition = "2024"
-rust-version = "1.100.0"
+rust-version = "1.100"
 repository = "https://github.com/gifnksm/cargo-sync-rdme"
 license = "MIT OR Apache-2.0"
 

@@ -7,10 +7,6 @@ on:
         description: "Rust version to use"
         required: true
         type: string
-      run-doc-checks:
-        description: "Whether to run the documentation check"
-        required: true
-        type: boolean
 
 permissions:
   contents: read
@@ -47,7 +43,6 @@ jobs:
 
   rustdoc:
     name: Rustdoc
-    if: ${{ inputs.run-doc-checks }}
     strategy:
       fail-fast: true
       matrix:
@@ -71,7 +66,6 @@ jobs:
 
   docs-rs:
     name: Docs.rs
-    if: ${{ inputs.run-doc-checks }}
     strategy:
       fail-fast: true
       matrix:
