@@ -21,27 +21,6 @@ env:
   MISE_LOCKED: true
 
 jobs:
-  set-matrix:
-    name: Set matrix values
-    outputs:
-      msrv: ${{ steps.set-values.outputs.msrv }}
-    runs-on: ubuntu-26.04
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@v7.0.1
-        with:
-          persist-credentials: false
-      - uses: dtolnay/rust-toolchain@v1
-        with:
-          toolchain: stable
-      - uses: Swatinem/rust-cache@v2.9.3
-      - name: Set matrix values
-        id: set-values
-        run: |
-          msrv="$(./scripts/print-metadata msrv)"
-          echo "msrv=$msrv" >> "$GITHUB_OUTPUT"
-        shell: bash
-
   build-dist:
     name: Build (dist)
     uses: $/.github/workflows/reusable-build-dist.yml
@@ -54,17 +33,9 @@ jobs:
 
   check-rust:
     name: Check (rust)
-    needs: set-matrix
-    strategy:
-      fail-fast: true
-      matrix:
-        rust:
-          - stable
-          - ${{ needs.set-matrix.outputs.msrv }}
     uses: $/.github/workflows/reusable-check-rust.yml
     with:
-      rust-toolchain: ${{ matrix.rust }}
-      run-doc-checks: ${{ matrix.rust == 'stable' }}
+      rust-toolchain: stable
 
   check-misc:
     name: Check (misc)
@@ -86,18 +57,11 @@ jobs:
 
   test-rust:
     name: Test (rust)
-    needs: set-matrix
     permissions:
       contents: read
-    strategy:
-      fail-fast: true
-      matrix:
-        rust:
-          - stable
-          - ${{ needs.set-matrix.outputs.msrv }}
     uses: $/.github/workflows/reusable-test-rust.yml
     with:
-      rust-toolchain: ${{ matrix.rust }}
+      rust-toolchain: stable
 
   test-book:
     name: Test (book)
@@ -124,7 +88,6 @@ jobs:
     name: ci-complete
     if: ${{ always() }}
     needs:
-      - set-matrix
       - build-dist
       - build-book
       - check-rust

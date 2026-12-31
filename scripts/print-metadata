@@ -30,14 +30,6 @@ name)
     fi
     echo "${name}"
     ;;
-msrv)
-    msrv="$(jq -rb '.rust_version' <<<"${root_package}")"
-    if [[ "${msrv}" == "null" ]]; then
-        echo "error: rust-version field is not set in root package manifest: ${root_package_manifest_path}" >&2
-        exit 1
-    fi
-    echo "${msrv}"
-    ;;
 version)
     version="$(jq -rb '.version' <<<"${root_package}")"
     if [[ "${version}" == "null" ]]; then

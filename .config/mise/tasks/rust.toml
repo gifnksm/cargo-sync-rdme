@@ -10,6 +10,12 @@ depends = ["lint:rust:*"]
 description = "Install Rust nightly toolchain"
 run = "rustup toolchain install nightly"
 
+[install-msrv-toolchains]
+description = "Install the Rust toolchains required by the workspace MSRVs"
+# Resolve and install the same toolchains as the compile and test tasks before
+# they run in parallel. locate-project runs under each toolchain without building.
+run = "cargo hack --workspace --rust-version locate-project --locked --message-format plain"
+
 ["format:rust"]
 description = "Format Rust files"
 run = "cargo fmt --all"
@@ -19,14 +25,15 @@ description = "Lint Rust formatting"
 run = "cargo fmt --all --check"
 
 ["check:rust:compile"]
-description = "Check Rust compilation across all target groups and exhaustive feature combinations"
+description = "Check Rust library and binary builds across exhaustive feature combinations"
+depends = ["install-msrv-toolchains"]
 env = { CARGO_BUILD_WARNINGS = "deny" }
+# Check the default library and binary targets here. test:rust already compiles
+# tests and examples with warnings denied. lint:rust:clippy selects target groups
+# separately to lint each build context, including benchmarks.
 run = [
   "cargo hack --workspace --feature-powerset check --locked",
-  "cargo hack --workspace --feature-powerset check --locked --examples",
-  "cargo hack --workspace --feature-powerset check --locked --tests",
-  "cargo hack --workspace --feature-powerset check --locked --benches",
-  "cargo hack --workspace --feature-powerset check --locked --all-targets",
+  "cargo hack --workspace --feature-powerset --rust-version check --locked",
 ]
 
 ["check:rust:rustdoc"]
@@ -65,8 +72,12 @@ run = "cargo deny --locked check bans licenses sources"
 
 ["test:rust"]
 description = "Run Rust tests across exhaustive feature combinations"
-depends = ["install-toolchains-for-rust-test"]
-run = "cargo hack --workspace --feature-powerset test --locked"
+depends = ["install-msrv-toolchains", "install-toolchains-for-rust-test"]
+env = { CARGO_BUILD_WARNINGS = "deny" }
+run = [
+  "cargo hack --workspace --feature-powerset test --locked",
+  "cargo hack --workspace --feature-powerset --rust-version test --locked",
+]
 
 [install-toolchains-for-rust-test]
 description = "Install Rust toolchains for test"
