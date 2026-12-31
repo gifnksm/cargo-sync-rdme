@@ -24,17 +24,28 @@ status="$(curl -sSL --retry 3 \
     -A "${user_agent}" \
     -o "$response_file" \
     -w '%{http_code}' \
-    "https://crates.io/api/v1/crates/${package_name}")"
+    "https://crates.io/api/v1/crates/${package_name}")" || exit 1
 case "${status}" in
 200)
-    # jq -e exits with status 4 when no valid version is produced.
-    jq -er '.crate.max_stable_version | select(type == "string" and length > 0)' "${response_file}" || {
-        status=$?
-        if [[ "${status}" -eq 4 ]]; then
-            exit 2
-        fi
-        exit 1
-    }
+    version="$(jq -er '
+        .crate
+        | if has("max_stable_version") then
+            .max_stable_version
+        else
+            error("missing max_stable_version in crates.io response")
+        end
+        | if . == null then
+            "null"
+        elif type == "string" and length > 0 then
+            .
+        else
+            error("invalid max_stable_version in crates.io response")
+        end
+    ' "${response_file}")" || exit 1
+    if [[ "${version}" == "null" ]]; then
+        exit 2
+    fi
+    printf '%s\n' "${version}"
     ;;
 404)
     exit 2

@@ -1,0 +1,32 @@
+#!/usr/bin/env bash
+
+set -euo pipefail
+
+script_dir="$(dirname "${BASH_SOURCE[0]}")"
+publish_packages="$("${script_dir}/print-publish-packages")"
+lib_packages="$("${script_dir}/print-lib-packages")"
+audit_entries=()
+
+while IFS= read -r package; do
+    [[ -n "${package}" ]] || continue
+
+    if version="$("${script_dir}/print-latest-version" "${package}")"; then
+        modes='["locked","updated"]'
+        if grep -Fxq -- "${package}" <<<"${lib_packages}"; then
+            modes='["updated"]'
+        fi
+        entries="$(jq -cn --arg package "${package}" --arg version "${version}" --argjson modes "${modes}" '
+            $modes[] | {package: $package, version: $version, mode: .}
+        ')"
+        audit_entries+=("${entries}")
+    else
+        status=$?
+        if [[ "${status}" -ne 2 ]]; then
+            echo "Failed to look up the latest stable release for ${package}" >&2
+            exit "${status}"
+        fi
+        echo "No stable release found for ${package}" >&2
+    fi
+done <<<"${publish_packages}"
+
+printf '%s\n' "${audit_entries[@]}" | jq -cs '{include: .}'
