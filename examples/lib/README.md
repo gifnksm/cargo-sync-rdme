@@ -260,7 +260,7 @@ en/em dashes.
 [`i32::MAX`]: https://doc.rust-lang.org/stable/std/primitive.i32.html#associatedconstant.MAX "associated constant std::i32::MAX"
 [`println`]: https://doc.rust-lang.org/stable/std/macro.println.html "macro std::println"
 [`derive`]: https://doc.rust-lang.org/stable/core/macros/builtin/attr.derive.html "attr core::macros::builtin::derive"
-[`async_trait::async_trait`]: https://docs.rs/async-trait/0.1.92/async_trait/attr.async_trait.html "attr async_trait::async_trait"
+[`async_trait::async_trait`]: https://docs.rs/async-trait/0.1.95/async_trait/attr.async_trait.html "attr async_trait::async_trait"
 [`serde::Serialize`]: https://docs.rs/serde_derive/1.0.230/serde_derive/derive.Serialize.html "derive serde_derive::Serialize"
 [`ReexportedFromPrivateMod`]: https://gifnksm.github.io/cargo-sync-rdme/cargo_sync_rdme_example_lib/private/struct.ReexportedFromPrivateMod.html "struct cargo_sync_rdme_example_lib::private::ReexportedFromPrivateMod"
 [`foreign_function`]: https://gifnksm.github.io/cargo-sync-rdme/cargo_sync_rdme_example_lib/fn.foreign_function.html "fn cargo_sync_rdme_example_lib::foreign_function"
