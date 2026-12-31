@@ -1,0 +1,15 @@
+#!/usr/bin/env bash
+
+set -euo pipefail
+
+REGISTRY="crates-io"
+
+cargo_metadata="$(cargo metadata --no-deps --format-version 1)"
+
+jq -rb --arg registry "${REGISTRY}" '
+    .workspace_members as $members
+    | .packages[]
+    | select(.id as $id | $members | index($id))
+    | select(.publish == null or (.publish | index($registry) != null))
+    | .name
+' <<<"${cargo_metadata}"

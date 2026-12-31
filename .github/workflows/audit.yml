@@ -26,11 +26,10 @@ jobs:
     with:
       rust-toolchain: stable
 
-  get-metadata:
-    name: Get Cargo metadata
+  get-release-audit-matrix:
+    name: Get release audit matrix
     outputs:
-      package-name: ${{ steps.get-metadata.outputs.package-name }}
-      released-version: ${{ steps.get-released-version.outputs.released-version }}
+      matrix: ${{ steps.get-matrix.outputs.matrix }}
     runs-on: ubuntu-26.04
     timeout-minutes: 30
     steps:
@@ -40,38 +39,22 @@ jobs:
       - uses: dtolnay/rust-toolchain@v1
         with:
           toolchain: stable
-      - name: Get Cargo metadata
-        id: get-metadata
+      - name: Get release audit matrix
+        id: get-matrix
         run: |
-          name="$(./scripts/print-metadata name)"
-          echo "package-name=$name" >> "$GITHUB_OUTPUT"
-        shell: bash
-      - name: Get latest released version
-        id: get-released-version
-        env:
-          PACKAGE_NAME: ${{ steps.get-metadata.outputs.package-name }}
-        run: |
-          if released_version="$(./scripts/print-latest-version "${PACKAGE_NAME}")"; then
-            echo "released-version=${released_version}" >> "$GITHUB_OUTPUT"
-          else
-            status=$?
-            if [[ "$status" -ne 2 ]]; then
-              exit "$status"
-            fi
-            echo "No stable release found for ${PACKAGE_NAME}" >&2
-          fi
+          matrix="$(./scripts/print-release-audit-matrix)"
+          echo "matrix=${matrix}" >> "$GITHUB_OUTPUT"
         shell: bash
 
   released-crates:
-    name: Audit Released Crates
-    if: ${{ needs.get-metadata.outputs.released-version != '' }}
-    needs: get-metadata
+    name: Audit ${{ matrix.package }} ${{ matrix.version }} (${{ matrix.mode }})
+    if: ${{ fromJSON(needs.get-release-audit-matrix.outputs.matrix).include[0] != null }}
+    needs: get-release-audit-matrix
     runs-on: ubuntu-26.04
     timeout-minutes: 30
     strategy:
       fail-fast: false
-      matrix:
-        mode: [locked, updated]
+      matrix: ${{ fromJSON(needs.get-release-audit-matrix.outputs.matrix) }}
     steps:
       - uses: actions/checkout@v7.0.1
         with:
@@ -85,8 +68,8 @@ jobs:
           persist_github_token: true
       - name: Audit released crate
         env:
-          PACKAGE_NAME: ${{ needs.get-metadata.outputs.package-name }}
-          RELEASED_VERSION: ${{ needs.get-metadata.outputs.released-version }}
+          PACKAGE_NAME: ${{ matrix.package }}
+          RELEASED_VERSION: ${{ matrix.version }}
           MODE: ${{ matrix.mode }}
         run: |
           mise run audit:release -- "${PACKAGE_NAME}" "${RELEASED_VERSION}" "${MODE}"

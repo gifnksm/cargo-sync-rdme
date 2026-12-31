@@ -27,24 +27,59 @@ main() {
     workdir="$(mktemp -d)"
     TEMPORARY_FILES+=("${workdir}")
 
+    download_and_unpack_release "${package}" "${version}" "${workdir}"
+    audit_release "${package}" "${version}" "${mode}" "${workdir}/${package}-${version}"
+}
+
+download_and_unpack_release() {
+    local package="$1"
+    local version="$2"
+    local workdir="$3"
+
     curl -fsSL --retry 3 -o "${workdir}/package.crate" "https://static.crates.io/crates/${package}/${package}-${version}.crate"
-
     tar -xf "${workdir}/package.crate" -C "${workdir}"
-    local pkgdir="${workdir}/${package}-${version}"
+}
 
-    case "${mode}" in
-    locked)
-        [[ -f "${pkgdir}/Cargo.lock" ]] || {
-            echo "no lockfile found in package" >&2
-            return 1
-        }
-        osv-scanner scan source --lockfile="${pkgdir}/Cargo.lock"
-        ;;
-    updated)
-        cargo update --manifest-path "${pkgdir}/Cargo.toml"
-        osv-scanner scan source --lockfile="${pkgdir}/Cargo.lock"
-        ;;
-    esac
+audit_release() {
+    local package="$1"
+    local version="$2"
+    local mode="$3"
+    local pkgdir="$4"
+
+    local manifest_path="${pkgdir}/Cargo.toml"
+    local lockfile="${pkgdir}/Cargo.lock"
+    if [[ "${mode}" == updated ]]; then
+        cargo update --manifest-path "${manifest_path}"
+    fi
+    if [[ ! -f "${lockfile}" ]]; then
+        echo "no lockfile found for ${package} ${version}" >&2
+        return 1
+    fi
+
+    local scan_status=0
+    osv-scanner scan source --lockfile="${lockfile}" || scan_status=$?
+
+    # OSV-Scanner returns 128 when it extracts no packages.
+    if [[ "${scan_status}" -eq 128 ]] && has_no_dependencies "${package}" "${version}" "${manifest_path}"; then
+        echo "No dependencies to audit for ${package} ${version}"
+        return 0
+    fi
+
+    return "${scan_status}"
+}
+
+has_no_dependencies() {
+    local package="$1"
+    local version="$2"
+    local manifest_path="$3"
+
+    cargo metadata --manifest-path "${manifest_path}" --locked --all-features --format-version 1 |
+        jq -e --arg name "${package}" --arg version "${version}" '
+            (.packages | length == 1) and (
+                .packages[0] | .name == $name and .version == $version
+                and .source == null and .dependencies == []
+            )
+        ' >/dev/null
 }
 
 main "$@"
