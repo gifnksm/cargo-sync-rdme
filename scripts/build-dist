@@ -1,18 +1,8 @@
 #!/usr/bin/env bash
 
-set -euxo pipefail
+set -euo pipefail
 
 DIST_DIR="target/dist"
-BUILD_DIR="target/dist-build"
-
-ROOT_PACKAGE="cargo-sync-rdme"
-DIST_PACKAGES=("cargo-sync-rdme")
-declare -A PACKAGE_BUILD_OPTIONS=(
-    ["cargo-sync-rdme"]=""
-)
-
-TEMPORARY_FILES=()
-trap 'rm -f -- "${TEMPORARY_FILES[@]}"' EXIT
 
 die() {
     echo "error: $*" >&2
@@ -24,224 +14,212 @@ require_file() {
     local description="$2"
 
     if [[ ! -f "${path}" ]]; then
-        die "${description} was not generated: ${path}"
+        die "missing ${description}: ${path}"
     fi
     if [[ ! -s "${path}" ]]; then
         die "${description} is empty: ${path}"
     fi
 }
 
-require_completion_file() {
-    local shell_name="$1"
-    local path="$2"
+validate_dist_config() {
+    local config="$1"
 
-    require_file "${path}" "${shell_name} completion"
+    jq -eb '
+        def strings:
+            type == "array" and all(.[]; type == "string" and (explode | index(0) == null));
 
-    case "${shell_name}" in
-    bash)
-        grep -Fq 'complete ' "${path}" || die "bash completion looks invalid: ${path}"
-        ;;
-    elvish)
-        grep -Fq 'edit:completion:arg-completer[' "${path}" || die "elvish completion looks invalid: ${path}"
-        ;;
-    fish)
-        grep -Fq 'complete -c ' "${path}" || die "fish completion looks invalid: ${path}"
-        ;;
-    powershell)
-        grep -Fq 'Register-ArgumentCompleter' "${path}" || die "powershell completion looks invalid: ${path}"
-        ;;
-    zsh)
-        grep -Fq '#compdef ' "${path}" || die "zsh completion looks invalid: ${path}"
-        ;;
-    nushell)
-        grep -Fq 'export extern ' "${path}" || die "nushell completion looks invalid: ${path}"
-        ;;
-    *)
-        die "unknown shell for completion validation: ${shell_name}"
-        ;;
+        def dist_package:
+            type == "object"
+            and keys == ["build-args", "name"]
+            and (.name | type == "string" and length > 0)
+            and (.["build-args"] | strings);
+
+        keys == ["archive-name", "dist-packages", "enabled", "include", "post-build"]
+        and (.["archive-name"] | type == "string" and test("^[a-zA-Z0-9_-]+$"))
+        and (.include | strings)
+        and (.["dist-packages"] | type == "array" and length > 0 and all(.[]; dist_package)
+            and (map(.name) | unique | length) == length)
+        and (.["post-build"] | strings and (. == [] or .[0] != ""))
+    ' "${config}" >/dev/null || die "invalid distribution config: ${config}"
+}
+
+find_workspace_package() {
+    local package="$1"
+
+    jq -ecb --arg name "${package}" '
+        first(.packages[] | select(.name == $name)) // error("unknown workspace package: " + $name)
+    '
+}
+
+shell_path() {
+    # Keep Cargo's native paths for Cargo commands. Convert only for shell file operations.
+    case "$1" in
+    [A-Za-z]:[\\/]* | \\\\*) cygpath -u -- "$1" ;;
+    *) printf '%s\n' "$1" ;;
     esac
 }
 
-require_man_file() {
-    local path="$1"
+copy_includes() {
+    local config="$1"
+    local staging_dir="$2"
 
-    require_file "${path}" "man page"
-    grep -Fq '.TH ' "${path}" || die "man page looks invalid: ${path}"
+    local include
+    jq -jb '.include[] | ., "\u0000"' "${config}" >"${WORK_DIR}/includes"
+    while IFS= read -r -d '' include; do
+        case "${include}" in
+        "" | /* | [a-zA-Z]:* | *\\*) die "expected a workspace-relative include path: ${include}" ;;
+        esac
+        [[ "/${include}/" != */../* ]] || die "include path leaves the workspace: ${include}"
+        [[ -f "${include}" ]] || die "missing include file: ${include}"
+        mkdir -p -- "$(dirname -- "${staging_dir}/${include}")"
+        cp -- "${include}" "${staging_dir}/${include}"
+    done <"${WORK_DIR}/includes"
 }
 
-require_package() {
-    local metadata_json="$1"
-    local pkg="$2"
-    local role="$3"
-    local package_exists
+stage_package() {
+    local entry="$1"
+    local metadata="$2"
+    local target="$3"
+    local staging_dir="$4"
+    local package_count="$5"
+    shift 5
 
-    if ! package_exists="$(
-        jq -rb 'any(.packages[]; .name == $pkg)' --arg pkg "${pkg}" "${metadata_json}"
-    )"; then
-        die "failed to query cargo metadata for ${role} package '${pkg}'"
-    fi
+    local package package_metadata bins
+    package="$(jq -erb '.name' <<<"${entry}")"
+    package_metadata="$(find_workspace_package "${package}" <<<"${metadata}")"
+    bins="$(jq -rb '.targets[] | select(.kind | index("bin")) | .name' <<<"${package_metadata}")"
+    [[ -n "${bins}" ]] || die "no binary targets in ${package}"
 
-    if [[ "${package_exists}" != "true" ]]; then
-        die "${role} package '${pkg}' was not found in cargo metadata"
+    local -a build_args=()
+    jq -jb '.["build-args"][] | ., "\u0000"' <<<"${entry}" >"${WORK_DIR}/build-args"
+    mapfile -d '' -t build_args <"${WORK_DIR}/build-args"
+
+    local bin_name executable
+    while IFS= read -r bin_name; do
+        executable="$(
+            cargo auditable build --locked --release --target "${target}" -p "${package}" \
+                --bin "${bin_name}" --message-format=json-render-diagnostics "${build_args[@]}" |
+                jq -serb --arg bin "${bin_name}" '
+                    map(select(.reason == "compiler-artifact" and .target.name == $bin
+                        and (.target.kind | index("bin")) and .executable != null))
+                    | last | .executable
+                '
+        )" || die "failed to build binary target ${package}:${bin_name}"
+        executable="$(shell_path "${executable}")"
+        require_file "${executable}" "binary ${bin_name}"
+        [[ ! -e "${staging_dir}/${executable##*/}" ]] || die "duplicate archive file: ${executable##*/}"
+        cp -- "${executable}" "${staging_dir}/"
+    done <<<"${bins}"
+
+    if [[ $# -gt 0 ]]; then
+        local manifest
+        manifest="$(jq -erb '.manifest_path' <<<"${package_metadata}")"
+        DIST_PACKAGE="${package}" DIST_BIN_NAMES="${bins}" DIST_MANIFEST_PATH="${manifest}" \
+            DIST_TARGET="${target}" DIST_STAGING_DIR="${staging_dir}" DIST_PACKAGE_COUNT="${package_count}" \
+            "$@" "${build_args[@]}" </dev/null >&2
     fi
 }
 
-require_build_options() {
-    local pkg="$1"
+create_archive() {
+    local staging_dir="$1"
+    local archive="$2"
+    local destination="${DIST_DIR}/${archive}"
+    [[ ! -d "${destination}" ]] || die "archive path is a directory: ${destination}"
 
-    if [[ ! -v PACKAGE_BUILD_OPTIONS["${pkg}"] ]]; then
-        die "distribution package '${pkg}' is missing a PACKAGE_BUILD_OPTIONS entry"
-    fi
-}
-
-require_known_build_option_keys() {
-    local pkg
-    for pkg in "${!PACKAGE_BUILD_OPTIONS[@]}"; do
-        local found=false
-        local dist_pkg
-        for dist_pkg in "${DIST_PACKAGES[@]}"; do
-            if [[ "${pkg}" == "${dist_pkg}" ]]; then
-                found=true
-                break
-            fi
-        done
-        if [[ "${found}" == false ]]; then
-            die "PACKAGE_BUILD_OPTIONS contains an unknown package key '${pkg}'"
-        fi
-    done
+    (
+        shopt -s dotglob
+        cd "${staging_dir}"
+        case "${archive}" in
+        *.zip) 7z a -tzip "../${archive}" -- * >&2 ;;
+        *.tar.gz) tar -czf "../${archive}" -- * ;;
+        esac
+    )
+    mv -f -- "${WORK_DIR}/${archive}" "${destination}"
+    printf '%s\n' "${destination}"
 }
 
 main() {
-    rm -rf "${BUILD_DIR}"
-    mkdir -p "${BUILD_DIR}"
+    [[ $# -ge 1 ]] || die "usage: $0 <dist-config.json> [--target <triple>] [--version <version>]"
+    local config
+    config="$(shell_path "$1")"
+    shift
+    require_file "${config}" "distribution config"
 
-    local metadata_json
-    metadata_json="$(mktemp)"
-    TEMPORARY_FILES+=("${metadata_json}")
+    local config_name="${config##*/}"
+    [[ "${config_name}" =~ ^[a-zA-Z0-9_-]+\.json$ ]] ||
+        die "distribution config name must be <name>.json: ${config_name}"
+    local dist_name="${config_name%.json}"
 
-    cargo metadata --locked --format-version 1 --no-deps | tr -d '\r' >"${metadata_json}"
-
-    require_package "${metadata_json}" "${ROOT_PACKAGE}" "root"
-    require_known_build_option_keys
-    local pkg
-    for pkg in "${DIST_PACKAGES[@]}"; do
-        require_package "${metadata_json}" "${pkg}" "distribution"
-        require_build_options "${pkg}"
-    done
-
-    local host_triple
-    host_triple="$(rustc -vV | sed -n 's/^host: //p')"
-    local target_triple="${host_triple}"
-    local target_option
-    target_option=()
-    local release_bin_dir="target/release"
-
-    while [[ "$#" -gt 0 ]]; do
+    local target="" version=""
+    while [[ $# -gt 0 ]]; do
         case "$1" in
-        --target)
-            target_triple="$2"
-            target_option=(--target "${target_triple}")
-            release_bin_dir="target/${target_triple}/release"
-            shift 2
-            ;;
-        *)
-            die "Unknown option: $1"
-            ;;
+        --target | --version) [[ $# -ge 2 && -n "$2" ]] || die "missing value for $1" ;;
+        *) die "unknown option: $1" ;;
         esac
+        case "$1" in
+        --target) target="$2" ;;
+        --version) version="$2" ;;
+        esac
+        shift 2
+    done
+    local script_dir enabled
+    script_dir="$(dirname -- "${BASH_SOURCE[0]}")"
+    enabled="$("${script_dir}/print-dist-config-enabled" "${config}")"
+    if [[ "${enabled}" == false ]]; then
+        return 0
+    fi
+    validate_dist_config "${config}"
+
+    if [[ -z "${target}" ]]; then
+        target="$(rustc -vV | sed -n 's/^host: //p')"
+        target="${target%$'\r'}"
+    fi
+    [[ "${target}" =~ ^[a-zA-Z0-9][a-zA-Z0-9_.-]*$ ]] || die "invalid target triple: ${target}"
+    [[ -z "${version}" || "${version}" =~ ^[0-9]+[.][0-9]+[.][0-9]+([-+][a-zA-Z0-9.+-]+)?$ ]] ||
+        die "invalid distribution version: ${version}"
+
+    config="$(cd "$(dirname -- "${config}")" && pwd -P)/${config_name}"
+
+    local metadata workspace_root archive_name package_rows
+    metadata="$(cargo metadata --locked --format-version 1 --no-deps)"
+    workspace_root="$(jq -erb '.workspace_root' <<<"${metadata}")"
+    cd "$(shell_path "${workspace_root}")"
+    archive_name="$(jq -erb '.["archive-name"]' "${config}")"
+    package_rows="$(jq -cb '.["dist-packages"][]' "${config}")"
+    local -a packages
+    mapfile -t packages <<<"${package_rows}"
+
+    if [[ -z "${version}" && "${#packages[@]}" -eq 1 ]]; then
+        local package
+        package="$(jq -erb '.name' <<<"${packages[0]}")"
+        version="$(find_workspace_package "${package}" <<<"${metadata}" | jq -erb '.version')"
+    fi
+
+    WORK_DIR="target/dist-build/${dist_name}/${target}"
+    rm -rf -- "${WORK_DIR}"
+    mkdir -p "${WORK_DIR}/package" "${DIST_DIR}"
+    local staging_dir
+    staging_dir="$(cd "${WORK_DIR}/package" && pwd -P)"
+    copy_includes "${config}" "${staging_dir}"
+
+    local -a post_build=()
+    jq -jb '.["post-build"][] | ., "\u0000"' "${config}" >"${WORK_DIR}/post-build"
+    mapfile -d '' -t post_build <"${WORK_DIR}/post-build"
+
+    local entry
+    for entry in "${packages[@]}"; do
+        stage_package "${entry}" "${metadata}" "${target}" "${staging_dir}" "${#packages[@]}" "${post_build[@]}"
     done
 
-    local bin_suffix=""
-    local archive_extension="tar.gz"
-    if [[ "${target_triple}" == *-windows-* ]]; then
-        bin_suffix=".exe"
-        archive_extension="zip"
+    local extension=tar.gz
+    if [[ "${target}" == *-windows-* ]]; then
+        extension=zip
     fi
-
-    cp README.md "${BUILD_DIR}"
-    cp LICENSE-* "${BUILD_DIR}"
-    cargo about generate about.hbs --fail --locked --output-file "${BUILD_DIR}/THIRD_PARTY_LICENSES.html" --target "${target_triple}"
-
-    for pkg in "${DIST_PACKAGES[@]}"; do
-        local -a bin_names=()
-        local bin_names_output
-        if ! bin_names_output="$(
-            jq -rb '.packages[] | select(.name == $pkg) | .targets[] | select(.kind[] == "bin") | .name' --arg pkg "${pkg}" "${metadata_json}"
-        )"; then
-            die "failed to resolve binary targets for distribution package '${pkg}'"
-        fi
-        if [[ -n "${bin_names_output}" ]]; then
-            readarray -t bin_names <<<"${bin_names_output}"
-        fi
-        if [[ "${#bin_names[@]}" -eq 0 ]]; then
-            die "distribution package '${pkg}' has no binary targets"
-        fi
-
-        local bin_name
-        for bin_name in "${bin_names[@]}"; do
-            local -a build_options=()
-            if [[ -n "${PACKAGE_BUILD_OPTIONS["${pkg}"]}" ]]; then
-                read -ra build_options <<<"${PACKAGE_BUILD_OPTIONS["${pkg}"]}"
-            fi
-            cargo auditable build --locked --release -p "${pkg}" --bin "${bin_name}" "${target_option[@]}" "${build_options[@]}"
-            local bin_file="${bin_name}${bin_suffix}"
-            if [[ ! -f "${release_bin_dir}/${bin_file}" ]]; then
-                die "built binary '${release_bin_dir}/${bin_file}' was not found"
-            fi
-            cp "${release_bin_dir}/${bin_file}" "${BUILD_DIR}"
-
-            local env_prefix="${bin_name^^}"
-            env_prefix="${env_prefix//-/_}"
-
-            local cargo_run=(cargo run --locked -p "${pkg}" --bin "${bin_name}" "${build_options[@]}")
-
-            mkdir -p "${BUILD_DIR}/completion"
-            env "${env_prefix}_COMPLETE=bash" "${cargo_run[@]}" >"${BUILD_DIR}/completion/${bin_name}.bash"
-            require_completion_file bash "${BUILD_DIR}/completion/${bin_name}.bash"
-            env "${env_prefix}_COMPLETE=elvish" "${cargo_run[@]}" >"${BUILD_DIR}/completion/${bin_name}.elv"
-            require_completion_file elvish "${BUILD_DIR}/completion/${bin_name}.elv"
-            env "${env_prefix}_COMPLETE=fish" "${cargo_run[@]}" >"${BUILD_DIR}/completion/${bin_name}.fish"
-            require_completion_file fish "${BUILD_DIR}/completion/${bin_name}.fish"
-            env "${env_prefix}_COMPLETE=powershell" "${cargo_run[@]}" >"${BUILD_DIR}/completion/_${bin_name}.ps1"
-            require_completion_file powershell "${BUILD_DIR}/completion/_${bin_name}.ps1"
-            env "${env_prefix}_COMPLETE=zsh" "${cargo_run[@]}" >"${BUILD_DIR}/completion/_${bin_name}"
-            require_completion_file zsh "${BUILD_DIR}/completion/_${bin_name}"
-            env "${env_prefix}_COMPLETE=nushell" "${cargo_run[@]}" >"${BUILD_DIR}/completion/${bin_name}.nu"
-            require_completion_file nushell "${BUILD_DIR}/completion/${bin_name}.nu"
-
-            mkdir -p "${BUILD_DIR}/man"
-            env "${env_prefix}_GENERATE_MAN_TO=${BUILD_DIR}/man" "${cargo_run[@]}"
-            require_man_file "${BUILD_DIR}/man/${bin_name}.1"
-        done
-    done
-
-    local version
-    if ! version="$(
-        jq -rb '.packages[] | select(.name == $pkg) | .version' --arg pkg "${ROOT_PACKAGE}" "${metadata_json}"
-    )"; then
-        die "failed to query cargo metadata for root package '${ROOT_PACKAGE}' version"
+    local version_label=dev
+    if [[ -n "${version}" ]]; then
+        version_label="v${version}"
     fi
-    if [[ -z "${version}" || "${version}" == "null" ]]; then
-        die "failed to resolve version for root package '${ROOT_PACKAGE}'"
-    fi
-    local archive_name="${ROOT_PACKAGE}-v${version}-${target_triple}.${archive_extension}"
-
-    mkdir -p "${DIST_DIR}"
-    rm -f "${DIST_DIR}/${archive_name}"
-    (
-        shopt -s dotglob
-        cd "${BUILD_DIR}"
-        case "${archive_extension}" in
-        zip)
-            7z a -tzip "../dist/${archive_name}" -- *
-            ;;
-        "tar.gz")
-            tar czvf - -- * >"../dist/${archive_name}"
-            ;;
-        *)
-            die "unknown archive extension: ${archive_extension}"
-            ;;
-        esac
-    )
+    create_archive "${staging_dir}" "${archive_name}-${version_label}-${target}.${extension}"
 }
 
-main "${@}"
+main "$@"

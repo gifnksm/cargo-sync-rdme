@@ -1,0 +1,16 @@
+#!/usr/bin/env bash
+
+set -euo pipefail
+
+if [[ $# -ne 1 ]]; then
+    printf 'Usage: %s <dist-config.json>\n' "$0" >&2
+    exit 1
+fi
+
+jq -srb '
+    if length == 1 and (.[0] | type == "object" and (.enabled | type == "boolean")) then
+        .[0].enabled
+    else
+        error("expected one distribution config object with a boolean enabled field")
+    end
+' "$1"

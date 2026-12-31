@@ -7,6 +7,18 @@ on:
         description: "Rust version to use"
         required: true
         type: string
+      dist-config:
+        description: "Path to the distribution JSON file"
+        required: true
+        type: string
+      dist-version:
+        description: "Version to use in the archive name"
+        type: string
+        default: ""
+    outputs:
+      enabled:
+        description: "Whether the distribution config enables building archives"
+        value: ${{ jobs.check-dist-config.outputs.enabled }}
 
 permissions:
   contents: read
@@ -18,8 +30,28 @@ env:
   MISE_LOCKED: true
 
 jobs:
+  check-dist-config:
+    name: Check distribution config
+    runs-on: ubuntu-26.04
+    timeout-minutes: 5
+    outputs:
+      enabled: ${{ steps.check.outputs.enabled }}
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - id: check
+        env:
+          DIST_CONFIG: ${{ inputs.dist-config }}
+        run: |
+          enabled="$(./scripts/print-dist-config-enabled "${DIST_CONFIG}")"
+          echo "enabled=${enabled}" >> "${GITHUB_OUTPUT}"
+        shell: bash
+
   build-dist:
     name: Build
+    needs: check-dist-config
+    if: ${{ needs.check-dist-config.outputs.enabled == 'true' }}
     runs-on: ${{ matrix.job.os }}
     timeout-minutes: 30
     strategy:
@@ -62,13 +94,30 @@ jobs:
           echo "/opt/homebrew/bin" >> "$GITHUB_PATH"
         shell: bash
       - name: Build
-        run: mise run build:dist --target "${TARGET}"
+        id: build
+        run: |
+          args=("${DIST_CONFIG}" --target "${TARGET}")
+          if [[ -n "${DIST_VERSION}" ]]; then
+            args+=(--version "${DIST_VERSION}")
+          fi
+          archive="$(mise run build:dist "${args[@]}")"
+          if [[ ! -s "${archive}" ]]; then
+            echo "Missing distribution archive: ${archive}" >&2
+            exit 1
+          fi
+          name="${DIST_CONFIG##*/}"
+          {
+            echo "name=${name%.json}"
+            echo "archive=${archive}"
+          } >> "$GITHUB_OUTPUT"
         env:
+          DIST_CONFIG: ${{ inputs.dist-config }}
+          DIST_VERSION: ${{ inputs.dist-version }}
           TARGET: ${{ matrix.job.target }}
         shell: bash
       - name: Upload binaries as artifacts
         uses: actions/upload-artifact@v7.0.2
         with:
-          name: artifact-${{ matrix.job.target }}
-          path: target/dist/*
+          name: artifact-${{ steps.build.outputs.name }}-${{ matrix.job.target }}
+          path: ${{ steps.build.outputs.archive }}
           if-no-files-found: error

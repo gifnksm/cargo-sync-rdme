@@ -1,3 +1,25 @@
 ["build:dist"]
 description = "Build release artifacts for distribution"
-run = "./scripts/build-dist"
+usage = '''
+arg "[config]" help="Distribution JSON file"
+flag "--target <triple>" help="Rust target triple"
+flag "--version <version>" help="Version to use in the archive name"
+'''
+run = '''
+set -euo pipefail
+
+config="${usage_config:-}"
+if [[ -z "${config}" ]]; then
+  config="$(./scripts/print-dist-configs | jq -erb '
+    if length == 1 then .[0] else error("pass a distribution config explicitly") end
+  ')"
+fi
+args=("${config}")
+if [[ -n "${usage_target:-}" ]]; then
+  args+=(--target "${usage_target}")
+fi
+if [[ -n "${usage_version:-}" ]]; then
+  args+=(--version "${usage_version}")
+fi
+exec ./scripts/build-dist "${args[@]}"
+'''

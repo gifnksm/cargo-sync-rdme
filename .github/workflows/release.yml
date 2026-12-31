@@ -4,6 +4,7 @@ on:
   push:
     tags:
       - "v[0-9]+.[0-9]+.[0-9]+"
+      - "*-v[0-9]+.[0-9]+.[0-9]+"
 
 concurrency:
   group: release-${{ github.workflow }}-${{ github.ref }}
@@ -25,10 +26,11 @@ env:
 
 jobs:
   get-metadata:
-    name: Get Cargo metadata
+    name: Resolve release tag
     outputs:
       package-name: ${{ steps.get-metadata.outputs.package-name }}
       package-version: ${{ steps.get-metadata.outputs.package-version }}
+      dist-config: ${{ steps.get-metadata.outputs.dist-config }}
     runs-on: ubuntu-26.04
     timeout-minutes: 30
     steps:
@@ -38,32 +40,19 @@ jobs:
       - uses: dtolnay/rust-toolchain@v1
         with:
           toolchain: stable
-      - name: Get Cargo metadata
+      - name: Resolve release tag
         id: get-metadata
-        run: |
-          name="$(./scripts/print-metadata name)"
-          version="$(./scripts/print-metadata version)"
-          {
-            echo "package-name=$name"
-            echo "package-version=$version"
-          } >> "$GITHUB_OUTPUT"
-        shell: bash
-      - name: Check Cargo package version
-        env:
-          PACKAGE_VERSION: ${{ steps.get-metadata.outputs.package-version }}
-        run: |
-          expected_tag="v$PACKAGE_VERSION"
-          if [[ "$GITHUB_REF_NAME" != "$expected_tag" ]]; then
-            echo "Error: Git tag '$GITHUB_REF_NAME' does not match Cargo package version '$PACKAGE_VERSION'."
-            exit 1
-          fi
+        run: ./scripts/print-release-metadata "$GITHUB_REF_NAME" >> "$GITHUB_OUTPUT"
         shell: bash
 
   build-dist:
     name: Build (dist)
+    needs: get-metadata
     uses: $/.github/workflows/reusable-build-dist.yml
     with:
       rust-toolchain: stable
+      dist-config: ${{ needs.get-metadata.outputs.dist-config }}
+      dist-version: ${{ needs.get-metadata.outputs.package-version }}
 
   build-book:
     name: Build (book)
@@ -133,12 +122,14 @@ jobs:
     timeout-minutes: 30
     steps:
       - name: Download built artifacts
+        if: ${{ needs.build-dist.outputs.enabled == 'true' }}
         uses: actions/download-artifact@v8.0.2
         with:
           pattern: artifact-*
           path: target/dist
           merge-multiple: true
       - name: Attest release assets
+        if: ${{ needs.build-dist.outputs.enabled == 'true' }}
         uses: actions/attest@v4.2.2
         with:
           subject-path: target/dist/*
@@ -146,9 +137,16 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
+          DIST_ENABLED: ${{ needs.build-dist.outputs.enabled }}
         run: |
+          assets=()
+          case "${DIST_ENABLED}" in
+            true) assets=(target/dist/*) ;;
+            false) ;;
+            *) echo "Missing distribution config result" >&2; exit 1 ;;
+          esac
           gh release create "$GITHUB_REF_NAME" \
-            target/dist/* \
+            "${assets[@]}" \
             --generate-notes \
             --verify-tag \
             --draft
@@ -171,11 +169,15 @@ jobs:
       - uses: actions/checkout@v7.0.1
         with:
           persist-credentials: false
+      - uses: dtolnay/rust-toolchain@v1
+        with:
+          toolchain: stable
       - uses: rust-lang/crates-io-auth-action@v1.0.6
         id: auth
-      - run: cargo publish --locked
+      - run: cargo publish --locked --package "$PACKAGE_NAME" --registry crates-io
         env:
           CARGO_REGISTRY_TOKEN: ${{ steps.auth.outputs.token }}
+          PACKAGE_NAME: ${{ needs.get-metadata.outputs.package-name }}
         shell: bash
 
   publish-release:

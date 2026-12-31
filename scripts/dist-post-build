@@ -1,0 +1,59 @@
+#!/usr/bin/env bash
+
+set -euo pipefail
+
+generate_binary_docs() {
+    local bin_name="$1"
+    shift
+    local env_prefix="${bin_name^^}"
+    env_prefix="${env_prefix//-/_}"
+
+    local -a cargo_run=(cargo run --locked -p "${DIST_PACKAGE}" --bin "${bin_name}" "$@")
+    local -a completions=(
+        "bash|${bin_name}.bash|complete "
+        "elvish|${bin_name}.elv|edit:completion:arg-completer["
+        "fish|${bin_name}.fish|complete -c "
+        "powershell|_${bin_name}.ps1|Register-ArgumentCompleter"
+        "zsh|_${bin_name}|#compdef "
+        "nushell|${bin_name}.nu|export extern "
+    )
+    local completion shell_name completion_name marker completion_file
+    for completion in "${completions[@]}"; do
+        IFS='|' read -r shell_name completion_name marker <<<"${completion}"
+        completion_file="${DIST_STAGING_DIR}/completion/${completion_name}"
+        env "${env_prefix}_COMPLETE=${shell_name}" "${cargo_run[@]}" </dev/null >"${completion_file}"
+        if ! grep -Fq -- "${marker}" "${completion_file}"; then
+            printf 'error: invalid %s completion: %s\n' "${shell_name}" "${completion_file}" >&2
+            return 1
+        fi
+    done
+
+    local man_file="${DIST_STAGING_DIR}/man/${bin_name}.1"
+    env "${env_prefix}_GENERATE_MAN_TO=${DIST_STAGING_DIR}/man" "${cargo_run[@]}" </dev/null
+    if ! grep -Fq '.TH ' "${man_file}"; then
+        printf 'error: invalid man page: %s\n' "${man_file}" >&2
+        return 1
+    fi
+}
+
+main() {
+    mkdir -p "${DIST_STAGING_DIR}/completion" "${DIST_STAGING_DIR}/man"
+    local bin_name
+    while IFS= read -r bin_name; do
+        generate_binary_docs "${bin_name}" "$@"
+    done <<<"${DIST_BIN_NAMES}"
+
+    local report="${DIST_STAGING_DIR}/THIRD_PARTY_LICENSES.html"
+    if [[ "${DIST_PACKAGE_COUNT}" -gt 1 ]]; then
+        mkdir -p "${DIST_STAGING_DIR}/licenses"
+        report="${DIST_STAGING_DIR}/licenses/${DIST_PACKAGE}.html"
+    fi
+    cargo about generate about.hbs --config about.toml --fail --locked \
+        --manifest-path "${DIST_MANIFEST_PATH}" --target "${DIST_TARGET}" --output-file "${report}" "$@"
+    if [[ ! -s "${report}" ]]; then
+        printf 'error: missing third-party license report: %s\n' "${report}" >&2
+        return 1
+    fi
+}
+
+main "$@"
