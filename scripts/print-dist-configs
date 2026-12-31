@@ -1,0 +1,14 @@
+#!/usr/bin/env bash
+
+set -euo pipefail
+
+shopt -s nullglob
+
+configs=()
+for config in .config/dist/*.json; do
+    if [[ -f "${config}" ]]; then
+        configs+=("${config}")
+    fi
+done
+
+jq -cnb '$ARGS.positional' --args "${configs[@]}"

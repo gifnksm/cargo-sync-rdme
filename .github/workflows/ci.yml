@@ -21,11 +21,37 @@ env:
   MISE_LOCKED: true
 
 jobs:
+  get-dist-configs:
+    name: Get distribution configs
+    runs-on: ubuntu-26.04
+    timeout-minutes: 5
+    outputs:
+      configs: ${{ steps.list.outputs.configs }}
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - id: list
+        run: |
+          configs="$(./scripts/print-dist-configs)"
+          if [[ "${configs}" == '[]' ]]; then
+            echo "No distribution configs found in .config/dist" >&2
+            exit 1
+          fi
+          echo "configs=${configs}" >> "$GITHUB_OUTPUT"
+        shell: bash
+
   build-dist:
     name: Build (dist)
+    needs: get-dist-configs
+    strategy:
+      fail-fast: false
+      matrix:
+        dist-config: ${{ fromJSON(needs.get-dist-configs.outputs.configs) }}
     uses: $/.github/workflows/reusable-build-dist.yml
     with:
       rust-toolchain: stable
+      dist-config: ${{ matrix.dist-config }}
 
   build-book:
     name: Build (book)
@@ -88,6 +114,7 @@ jobs:
     name: ci-complete
     if: ${{ always() }}
     needs:
+      - get-dist-configs
       - build-dist
       - build-book
       - check-rust

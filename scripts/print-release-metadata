@@ -1,0 +1,47 @@
+#!/usr/bin/env bash
+
+set -euo pipefail
+
+if [[ $# -ne 1 || ! "$1" =~ ^(([a-zA-Z0-9_-]+)-)?v([0-9]+[.][0-9]+[.][0-9]+)$ ]]; then
+    printf 'Usage: %s [<package>-]v<major>.<minor>.<patch>\n' "$0" >&2
+    exit 1
+fi
+
+prefix="${BASH_REMATCH[2]}"
+version="${BASH_REMATCH[3]}"
+
+if [[ "${prefix}" == default ]]; then
+    echo "error: 'default' is reserved for releases of the root package without a tag prefix" >&2
+    exit 1
+fi
+
+metadata="$(cargo metadata --format-version 1 --no-deps --locked)"
+if [[ -n "${prefix}" ]]; then
+    package="$(jq -cb --arg name "${prefix}" '.packages[] | select(.name == $name)' <<<"${metadata}")"
+else
+    package="$(jq -cb '
+        (.workspace_root + "/Cargo.toml") as $manifest
+        | .packages[]
+        | select(.manifest_path == $manifest)
+    ' <<<"${metadata}")"
+fi
+
+if [[ -z "${package}" ]]; then
+    printf 'error: no %s package found in the workspace for tag %s\n' "${prefix:-root}" "$1" >&2
+    exit 1
+fi
+
+name="$(jq -rb '.name' <<<"${package}")"
+package_version="$(jq -rb '.version' <<<"${package}")"
+if [[ "${version}" != "${package_version}" ]]; then
+    printf 'error: tag %s does not match the version of %s (%s)\n' "$1" "${name}" "${package_version}" >&2
+    exit 1
+fi
+if ! jq -e '.publish == null or (.publish | index("crates-io") != null)' <<<"${package}" >/dev/null; then
+    printf 'error: %s cannot be published to crates.io\n' "${name}" >&2
+    exit 1
+fi
+
+printf 'package-name=%s\n' "${name}"
+printf 'package-version=%s\n' "${version}"
+printf 'dist-config=.config/dist/%s.json\n' "${prefix:-default}"

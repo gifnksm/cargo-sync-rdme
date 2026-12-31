@@ -1,0 +1,7 @@
+{
+  "enabled": true,
+  "archive-name": "cargo-sync-rdme",
+  "dist-packages": [{ "name": "cargo-sync-rdme", "build-args": [] }],
+  "include": ["README.md", "LICENSE-APACHE", "LICENSE-MIT"],
+  "post-build": ["./scripts/dist-post-build"]
+}
