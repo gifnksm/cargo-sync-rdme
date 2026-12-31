@@ -25,15 +25,15 @@ description = "Lint Rust formatting"
 run = "cargo fmt --all --check"
 
 ["check:rust:compile"]
-description = "Check Rust library and binary builds across exhaustive feature combinations"
+description = "Build Rust library and binary targets across exhaustive feature combinations"
 depends = ["install-msrv-toolchains"]
 env = { CARGO_BUILD_WARNINGS = "deny" }
-# Check the default library and binary targets here. test:rust already compiles
+# Build the default library and binary targets here. test:rust already compiles
 # tests and examples with warnings denied. lint:rust:clippy selects target groups
 # separately to lint each build context, including benchmarks.
 run = [
-  "cargo hack --workspace --feature-powerset check --locked",
-  "cargo hack --workspace --feature-powerset --rust-version check --locked",
+  "cargo hack --workspace --feature-powerset build --locked",
+  "cargo hack --workspace --feature-powerset --rust-version build --locked",
 ]
 
 ["check:rust:rustdoc"]
