@@ -178,6 +178,7 @@ jobs:
         env:
           # Cargo resolves registry dependencies while packaging, even with --locked.
           # Allow dependencies published earlier in the same release.
+          # See https://github.com/rust-lang/cargo/issues/18016
           CARGO_RESOLVER_INCOMPATIBLE_PUBLISH_AGE: "allow"
           CARGO_REGISTRY_TOKEN: ${{ steps.auth.outputs.token }}
           PACKAGE_NAME: ${{ needs.get-metadata.outputs.package-name }}
